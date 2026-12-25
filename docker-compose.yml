@@ -1,0 +1,48 @@
+# Development setup: the passwords below are public. Change them before storing anything real.
+x-node: &node
+  image: strongroom:local
+  build: .
+  command: ["/usr/local/bin/node"]
+  environment:
+    NODE_TOKEN: dev-node-token
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: strongroom
+      POSTGRES_PASSWORD: dev-db-password
+    volumes: ["pg:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U strongroom -h 127.0.0.1"]
+      interval: 2s
+      retries: 30
+
+  node1:
+    <<: *node
+    volumes: ["node1:/data"]
+  node2:
+    <<: *node
+    volumes: ["node2:/data"]
+  node3:
+    <<: *node
+    volumes: ["node3:/data"]
+
+  coordinator:
+    image: strongroom:local
+    command: ["/usr/local/bin/coordinator"]
+    environment:
+      DATABASE_URL: postgres://strongroom:dev-db-password@postgres:5432/strongroom?pool_max_conns=20
+      API_TOKEN: dev-api-token
+      NODE_TOKEN: dev-node-token
+      NODES: node1:7070,node2:7070,node3:7070
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      node1: { condition: service_started }
+      node2: { condition: service_started }
+      node3: { condition: service_started }
+    restart: unless-stopped
+
+volumes: { pg: {}, node1: {}, node2: {}, node3: {} }

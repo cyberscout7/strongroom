@@ -1,0 +1,81 @@
+# A headless Service gives each storage node its own stable name: node-0.node, node-1.node, ...
+# Names matter because rendezvous hashing places chunks by node name.
+apiVersion: v1
+kind: Service
+metadata:
+  name: node
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: { app: node }
+  ports: [{ port: 7070 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: node
+spec:
+  serviceName: node
+  replicas: 3
+  podManagementPolicy: Parallel
+  selector: { matchLabels: { app: node } }
+  template:
+    metadata: { labels: { app: node } }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      # Replicas on one machine all die with it, so prefer to spread them.
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector: { matchLabels: { app: node } }
+      containers:
+        - name: node
+          image: strongroom:local
+          imagePullPolicy: IfNotPresent
+          command: [/usr/local/bin/node]
+          env:
+            - name: NODE_TOKEN
+              valueFrom: { secretKeyRef: { name: strongroom, key: node-token } }
+          ports: [{ containerPort: 7070 }]
+          readinessProbe: { tcpSocket: { port: 7070 }, periodSeconds: 3 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 100m, memory: 64Mi }
+            limits: { memory: 512Mi }
+          volumeMounts: [{ name: data, mountPath: /data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 5Gi } }
+---
+# Writes need two of three nodes, so a drain may take only one at a time.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: node
+spec:
+  maxUnavailable: 1
+  selector: { matchLabels: { app: node } }
+---
+# Only coordinators may talk to storage nodes.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: node
+spec:
+  podSelector: { matchLabels: { app: node } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app: coordinator } } }]
+      ports: [{ port: 7070 }]

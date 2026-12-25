@@ -1,0 +1,22 @@
+syntax = "proto3";
+package strongroom.v1;
+option go_package = "github.com/cyberscout7/strongroom/proto;proto";
+
+// ChunkStore is what every storage node serves. A chunk's name is the SHA-256 of its bytes.
+service ChunkStore {
+  rpc Put(PutRequest) returns (PutResponse);
+  // Get checks the bytes against the name before returning them; a damaged chunk is DATA_LOSS.
+  rpc Get(GetRequest) returns (GetResponse);
+  rpc Delete(DeleteRequest) returns (DeleteResponse);
+  // List streams every chunk held. With verify, each is re-hashed and damaged ones are set aside.
+  rpc List(ListRequest) returns (stream ChunkInfo);
+}
+
+message PutRequest { string hash = 1; bytes data = 2; }
+message PutResponse {}
+message GetRequest { string hash = 1; }
+message GetResponse { bytes data = 1; }
+message DeleteRequest { string hash = 1; }
+message DeleteResponse {}
+message ListRequest { bool verify = 1; }
+message ChunkInfo { string hash = 1; int64 size = 2; int64 modified_unix = 3; }

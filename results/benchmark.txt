@@ -1,0 +1,23 @@
+== 10 daily backups of 512 MiB: each day rewrites ten 256 KiB regions and inserts one line near the start
+snapshot 1: 8 files, 512.0 MiB, uploaded 512.0 MiB in 8.45s, locked until 2026-12-25 18:51:25
+snapshot 2: 8 files, 512.0 MiB, uploaded 7.6 MiB in 2.20s, locked until 2026-12-25 18:51:27
+snapshot 3: 8 files, 512.0 MiB, uploaded 7.6 MiB in 2.08s, locked until 2026-12-25 18:51:29
+snapshot 4: 8 files, 512.0 MiB, uploaded 6.8 MiB in 2.12s, locked until 2026-12-25 18:51:32
+snapshot 5: 8 files, 512.0 MiB, uploaded 8.3 MiB in 2.16s, locked until 2026-12-25 18:51:34
+snapshot 6: 8 files, 512.0 MiB, uploaded 7.2 MiB in 2.08s, locked until 2026-12-25 18:51:36
+snapshot 7: 8 files, 512.0 MiB, uploaded 9.3 MiB in 2.17s, locked until 2026-12-25 18:51:39
+snapshot 8: 8 files, 512.0 MiB, uploaded 9.1 MiB in 2.23s, locked until 2026-12-25 18:51:41
+snapshot 9: 8 files, 512.0 MiB, uploaded 6.8 MiB in 2.14s, locked until 2026-12-25 18:51:43
+snapshot 10: 8 files, 512.0 MiB, uploaded 10.7 MiB in 2.13s, locked until 2026-12-25 18:51:46
+protected 5120 MiB, stored 585 MiB before replication
+== restore the latest
+restored snapshot 10: 8 files, 512.0 MiB in 3.63s, every chunk verified
+== kill one storage node in the middle of a backup of 256 MiB of new data
+node2 killed
+snapshot 11: 1 files, 256.0 MiB, uploaded 256.0 MiB in 3.74s, locked until 2026-12-25 18:51:54
+== restore everything with that node still down
+restored snapshot 11: 1 files, 256.0 MiB in 3.94s, every chunk verified
+restored snapshot 10: 8 files, 512.0 MiB in 3.41s, every chunk verified
+== erase the dead node's disk, bring it back empty and repair
+{"chunks":2762,"nodes_down":[],"copies_made":2762,"copies_failed":0,"lost":0,"orphans_purged":0} in 8.3s
+{"chunks":2762,"nodes_down":[],"copies_made":0,"copies_failed":0,"lost":0,"orphans_purged":0}

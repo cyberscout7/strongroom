@@ -1,0 +1,53 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: coordinator
+spec:
+  selector: { app: coordinator }
+  ports: [{ port: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: coordinator
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: coordinator } }
+  template:
+    metadata:
+      labels: { app: coordinator }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: coordinator
+          image: strongroom:local
+          imagePullPolicy: IfNotPresent
+          command: [/usr/local/bin/coordinator]
+          env:
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: strongroom, key: db-password } }
+            - name: DATABASE_URL
+              value: postgres://strongroom:$(DB_PASSWORD)@postgres:5432/strongroom?pool_max_conns=20
+            - name: API_TOKEN
+              valueFrom: { secretKeyRef: { name: strongroom, key: api-token } }
+            - name: NODE_TOKEN
+              valueFrom: { secretKeyRef: { name: strongroom, key: node-token } }
+            - name: NODES
+              value: node-0.node:7070,node-1.node:7070,node-2.node:7070
+          ports: [{ containerPort: 8080 }]
+          # Liveness must not depend on the database: restarting us would not fix it.
+          livenessProbe: { httpGet: { path: /healthz, port: 8080 }, periodSeconds: 10 }
+          readinessProbe: { httpGet: { path: /readyz, port: 8080 }, periodSeconds: 3, timeoutSeconds: 3 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 100m, memory: 64Mi }
+            limits: { memory: 512Mi }
